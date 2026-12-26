@@ -1,4 +1,4 @@
-// Glance pictures. /cfb/1-4 stadiums, /holes/1-3 golf holes, /pga this week's tournament
+// Glance pictures. /cfb every stadium, /golf major holes now and the live tournament in tournament weeks
 const BASE="https://raw.githubusercontent.com/mitchellzavoda123/glance-dev-network/glance-live/",MEM={};
 const FEED="https://site.web.api.espn.com/apis/v2/scoreboard/header?sport=golf&league=pga";
 const FONT="A325755B365656C334443D365556E374647F374644G334553H355755I111111J311152K355655L344447M5hrlhhN49db99O375557P365644Q375571R365655S334216T372222U355557V355552W5hhlrhX355255Y355222Z3712470375557121311123717473371317435571153747176374757737112283757579375717.100001-300700+302720'111000 200000",GLY={};
@@ -51,8 +51,8 @@ async function board(ev,live,from){
   return png(p);
 }
 
-// ---- this week's tournament: Monday to the day after it ends it is live, otherwise the next stop
-async function pga(q){
+// ---- Monday to the day after it ends: that tournament. Otherwise: holes from the majors, and now and then the next stop
+async function golf(q){
   const list=await load(BASE+"pga.json",3e5);if(!list)return null;
   const test=q.searchParams.get("d"),day=x=>new Date(x).toLocaleDateString("en-CA",{timeZone:"America/New_York"}),now=day(Date.now());
   const plus1=d=>day(Date.parse(d+"T17:00:00Z")+864e5);
@@ -63,17 +63,19 @@ async function pga(q){
     if(test&&all[0])ev=list.find(e=>all[0].name.toUpperCase().includes(e.k))||ev;
     live=all.find(e=>e.name.toUpperCase().includes(ev.k)&&e.status!=="pre"&&(e.competitors||[]).length);
   }
-  const art=await load(BASE+"ev/"+ev.f+".json",3e5);if(!art)return null;
   const v=q.searchParams.get("v"),r=v?{board:.1,more:.6,hole:.8,card:.95}[v]:Math.random();
   if(live&&r<.7)return send(await board(ev,live,r<.5?0:4),ev.n+" board");
-  const hole=art.h.length&&(live?r<.92:r<(now>=plus1(ev.s)||!v?.6:.9));
+  const s=new Date(ev.s+"T17:00:00Z"),mon=day(+s-((s.getUTCDay()+6)%7)*864e5),week=live||(now>=mon&&now<=plus1(ev.e));
+  if(!week&&r<.85){const m=await load(BASE+"majors.json",3e5);if(m){const x=pick(m.all);return send(bytes(x[1]),x[0])}}
+  const art=await load(BASE+"ev/"+ev.f+".json",3e5);if(!art)return null;
+  const hole=week&&art.h.length&&(live?r<.92:r<.6||r===.8);
   return send(bytes(pick(hole?art.h:art.c)),ev.n+(hole?" hole":" card"));
 }
 
 export default{async fetch(req){
   const q=new URL(req.url),[a,c]=q.pathname.split("/").filter(Boolean);
-  if(!/^[a-z]{1,20}$/.test(a||""))return new Response("Try /cfb/1, /holes/1 or /pga",{status:404});
-  if(a==="pga"){const r=await pga(q);if(r)return r;return new Response("Not ready",{status:503})}
+  if(!/^[a-z]{1,20}$/.test(a||""))return new Response("Try /cfb or /golf",{status:404});
+  if(a==="golf"||a==="pga"){const r=await golf(q);if(r)return r;return new Response("Not ready",{status:503})}
   const d=await load(BASE+a+".json",3e5);if(!d)return new Response("Not here",{status:404});
   const p=d[c]||Object.values(d).flat(),n=p.length,t=Math.floor(Date.now()/8000);
   const x=p[(t*7+Math.floor(t/n)*3)%n];
