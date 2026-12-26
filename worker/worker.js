@@ -12,7 +12,9 @@ async function load(url,ms){
 }
 const bytes=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
 const send=(b,name)=>new Response(b,{headers:{"content-type":"image/png","cache-control":"no-store","x-name":name}});
-const pick=a=>a[Math.floor(Math.random()*a.length)];
+// one picture a minute, the same on every link, so /golf /golf/2 /golf/3 back to back hold one hole longer
+const minute=()=>Math.floor(Date.now()/6e4),roll=k=>{const x=Math.sin(minute()*12.9898+k*78.233)*43758.5453;return x-Math.floor(x)};
+const pick=a=>a[Math.floor(roll(2)*a.length)];
 
 // ---- drawing
 const W=64,H=32,rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
@@ -32,7 +34,7 @@ async function png(px){
 function rect(p,x0,y0,x1,y1,c){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(x>=0&&x<W&&y>=0&&y<H)p.set(c,(y*W+x)*3)}
 const wide=s=>[...s].reduce((a,c)=>a+(GLY[c]?GLY[c][0]+1:0),-1);
 function text(p,s,x,y,c){for(const ch of s){const g=GLY[ch];if(!g)continue;g[1].forEach((r,j)=>{for(let i=0;i<g[0];i++)if(r>>(g[0]-1-i)&1)rect(p,x+i,y+j,x+i,y+j,c)});x+=g[0]+1}}
-const plain=s=>s.replace(/[øØ]/g,"o").replace(/[æÆ]/g,"ae").replace(/ß/g,"ss").normalize("NFD").toUpperCase().replace(/[^A-Z0-9.' -]/g,"");
+const plain=s=>s.replace(/[\xf8\xd8]/g,"o").replace(/[\xe6\xc6]/g,"ae").replace(/\xdf/g,"ss").normalize("NFD").toUpperCase().replace(/[^A-Z0-9.' -]/g,"");
 
 async function board(ev,live,from){
   const mast=ev.f==="masters",bg=rgb(mast?"#F2F2E6":"#05070C"),ink=rgb(mast?"#0A4A2A":"#FFFFFF"),dim=rgb(mast?"#5A7A66":"#8C96A8"),red=rgb(mast?"#C8101E":"#FF4A4A"),over=rgb(mast?"#0A4A2A":"#5AD07A");
@@ -63,10 +65,10 @@ async function golf(q){
     if(test&&all[0])ev=list.find(e=>all[0].name.toUpperCase().includes(e.k))||ev;
     live=all.find(e=>e.name.toUpperCase().includes(ev.k)&&e.status!=="pre"&&(e.competitors||[]).length);
   }
-  const v=q.searchParams.get("v"),r=v?{board:.1,more:.6,hole:.8,card:.95}[v]:Math.random();
+  const v=q.searchParams.get("v"),r=v?{board:.1,more:.6,hole:.8,card:.95}[v]:roll(1);
   if(live&&r<.7)return send(await board(ev,live,r<.5?0:4),ev.n+" board");
   const s=new Date(ev.s+"T17:00:00Z"),mon=day(+s-((s.getUTCDay()+6)%7)*864e5),week=live||(now>=mon&&now<=plus1(ev.e));
-  if(!week&&r<.85){const m=await load(BASE+"majors.json",3e5);if(m){const x=pick(m.all);return send(bytes(x[1]),x[0])}}
+  if(!week&&r<.85){const m=await load(BASE+"majors.json",3e5);if(m){const N=m.all.length,k=minute(),x=m.all[(k*37+Math.floor(k/N)*5)%N];return send(bytes(x[1]),x[0])}}
   const art=await load(BASE+"ev/"+ev.f+".json",3e5);if(!art)return null;
   const hole=week&&art.h.length&&(live?r<.92:r<.6||r===.8);
   return send(bytes(pick(hole?art.h:art.c)),ev.n+(hole?" hole":" card"));
@@ -77,7 +79,7 @@ export default{async fetch(req){
   if(!/^[a-z]{1,20}$/.test(a||""))return new Response("Try /cfb or /golf",{status:404});
   if(a==="golf"||a==="pga"){const r=await golf(q);if(r)return r;return new Response("Not ready",{status:503})}
   const d=await load(BASE+a+".json",3e5);if(!d)return new Response("Not here",{status:404});
-  const p=d[c]||Object.values(d).flat(),n=p.length,t=Math.floor(Date.now()/8000);
+  const p=d[c]||Object.values(d).flat(),n=p.length,t=minute();
   const x=p[(t*7+Math.floor(t/n)*3)%n];
   return send(bytes(x[1]),x[0]);
 }};
