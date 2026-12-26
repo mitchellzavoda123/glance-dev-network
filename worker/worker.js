@@ -1,6 +1,6 @@
 // Glance pictures. /cfb every stadium, /golf major holes now and the live tournament in tournament weeks
 const BASE="https://raw.githubusercontent.com/mitchellzavoda123/glance-dev-network/glance-live/",MEM={};
-const FEED="https://site.web.api.espn.com/apis/v2/scoreboard/header?sport=golf&league=pga";
+const FEED="https://site.api.espn.com/apis/v2/scoreboard/header?sport=golf&league=pga";
 const FONT="A325755B365656C334443D365556E374647F374644G334553H355755I111111J311152K355655L344447M5hrlhhN49db99O375557P365644Q375571R365655S334216T372222U355557V355552W5hhlrhX355255Y355222Z3712470375557121311123717473371317435571153747176374757737112283757579375717.100001-300700+302720'111000 200000",GLY={};
 for(let i=0;i<FONT.length;i+=7)GLY[FONT[i]]=[+FONT[i+1],[...FONT.slice(i+2,i+7)].map(c=>parseInt(c,32))];
 
